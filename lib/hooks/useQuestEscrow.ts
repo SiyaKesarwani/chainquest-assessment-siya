@@ -140,46 +140,129 @@ export function useQuestList() {
 export function useCreateQuest() {
   const { isConnected } = useAccount();
 
-  const createEthQuest = async (_input: {
+  const {
+    data: hash,
+    writeContractAsync,
+    isPending: writePending,
+  } = useWriteContract();
+
+  const receiptPending = false;
+
+  const createEthQuest = async (input: {
     title: string;
     description: string;
     rewardEth: string;
     acceptDeadline: Date;
     reviewPeriodHours: number;
   }) => {
-    if (!isConnected) throw new Error("Connect MetaMask or another Web3 wallet first");
-    // TODO: useWriteContract → createQuest with value: parseEther(rewardEth), token: zeroAddress
-    throw new Error("TODO: implement useCreateQuest.createEthQuest");
-  };
+    if (!isConnected) {
+      throw new Error("Connect MetaMask or another Web3 wallet first");
+    }
 
-  return { createEthQuest, isPending: false };
+    const reward = parseEther(input.rewardEth);
+
+    const txHash = await writeContractAsync({
+      address: QUEST_ESCROW_ADDRESS,
+      abi: questEscrowAbi,
+      functionName: "createQuest",
+      args: [
+        input.title,
+        input.description,
+        reward,
+        BigInt(Math.floor(input.acceptDeadline.getTime() / 1000)),
+        BigInt(input.reviewPeriodHours * 60 * 60),
+        zeroAddress,
+      ],
+      value: reward,
+    });
+
+    return txHash;
+  };
+  
+  console.log("HOOK VERSION 2");
+  console.log({
+  hash,
+  writePending,
+  receiptPending,
+  enabled: !!hash,
+});
+
+  return {
+    createEthQuest,
+    isPending: writePending || receiptPending,
+  };
 }
 
 export function useQuestActions(questId: bigint) {
+  const {
+    data: hash,
+    writeContractAsync,
+    isPending: writePending,
+  } = useWriteContract();
+
+  const receiptPending = false;
+
   const accept = async () => {
-    // TODO: writeContract acceptQuest(questId)
-    throw new Error("TODO: implement accept");
-  };
-  const submit = async (_deliverableUri: string) => {
-    // TODO: writeContract submitWork(questId, deliverableUri)
-    throw new Error("TODO: implement submit");
-  };
-  const approve = async () => {
-    // TODO: writeContract approveAndPay(questId)
-    throw new Error("TODO: implement approve");
-  };
-  const claimTimeout = async () => {
-    // TODO: writeContract claimTimeoutPayout(questId)
-    throw new Error("TODO: implement claimTimeout");
-  };
-  const cancel = async () => {
-    // TODO: writeContract cancelQuest(questId)
-    throw new Error("TODO: implement cancel");
-  };
-  const refund = async () => {
-    // TODO: writeContract refundPoster(questId)
-    throw new Error("TODO: implement refund");
+    return writeContractAsync({
+      address: QUEST_ESCROW_ADDRESS,
+      abi: questEscrowAbi,
+      functionName: "acceptQuest",
+      args: [questId],
+    });
   };
 
-  return { accept, submit, approve, claimTimeout, cancel, refund, isPending: false };
+  const submit = async (deliverableUri: string) => {
+    return writeContractAsync({
+      address: QUEST_ESCROW_ADDRESS,
+      abi: questEscrowAbi,
+      functionName: "submitWork",
+      args: [questId, deliverableUri],
+    });
+  };
+
+  const approve = async () => {
+    return writeContractAsync({
+      address: QUEST_ESCROW_ADDRESS,
+      abi: questEscrowAbi,
+      functionName: "approveAndPay",
+      args: [questId],
+    });
+  };
+
+  const claimTimeout = async () => {
+    return writeContractAsync({
+      address: QUEST_ESCROW_ADDRESS,
+      abi: questEscrowAbi,
+      functionName: "claimTimeoutPayout",
+      args: [questId],
+    });
+  };
+
+  const cancel = async () => {
+    return writeContractAsync({
+      address: QUEST_ESCROW_ADDRESS,
+      abi: questEscrowAbi,
+      functionName: "cancelQuest",
+      args: [questId],
+    });
+  };
+
+  const refund = async () => {
+    return writeContractAsync({
+      address: QUEST_ESCROW_ADDRESS,
+      abi: questEscrowAbi,
+      functionName: "refundPoster",
+      args: [questId],
+    });
+  };
+
+  return {
+    accept,
+    submit,
+    approve,
+    claimTimeout,
+    cancel,
+    refund,
+    isPending: writePending || receiptPending,
+  };
 }
